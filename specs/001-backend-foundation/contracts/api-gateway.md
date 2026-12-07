@@ -3,7 +3,7 @@
 ## Objetivo
 
 Definir o comportamento da borda HTTP entre clientes, API Gateway e backend
-Condomus. O Gateway deve proteger e encaminhar requisições sem substituir as
+Condommus App Core. O Gateway deve proteger e encaminhar requisições sem substituir as
 regras de autenticação, autorização ou negócio do backend.
 
 ## Endpoint base
@@ -31,6 +31,8 @@ Rotas de negócio devem utilizar o prefixo `/v1`.
 | `GET` | `/v1/visitor-invitations/public` | Token público do convite |
 | `POST` | `/v1/visitor-invitations/authorize` | Bearer token |
 | `GET` | `/v1/visitor-invitations/pending-authorizations` | Bearer token |
+| `GET` | `/v1/gatehouse/alerts` | Bearer de `CONCIERGE`, `PORTEIRO` ou `ADMIN` |
+| `POST` | `/v1/gatehouse/alerts/attend` | Bearer de `CONCIERGE`, `PORTEIRO` ou `ADMIN` |
 
 O Gateway não deve expor endpoints internos de repositories, migrations ou
 Secrets Manager.

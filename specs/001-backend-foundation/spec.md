@@ -1,4 +1,4 @@
-# Fundação do backend Condomus
+# Fundação do backend Condommus App Core
 
 ## Objetivo
 
@@ -16,7 +16,8 @@ moradores, convites de visitantes, validação de QR Code e encomendas.
 - Ports de entrada e saída.
 - Adapters REST e PostgreSQL.
 - Autenticação por token e refresh token.
-- Isolamento por `tenantId`.
+- Banco e schema compartilhados, com isolamento por `tenantId`.
+- Administradores globais armazenados em tabela exclusiva, fora de `users`.
 - Contratos HTTP versionados em `/v1`.
 
 ### Não incluído nesta primeira etapa
@@ -40,18 +41,37 @@ moradores, convites de visitantes, validação de QR Code e encomendas.
 ## Regras de negócio
 
 - Toda operação protegida deve validar o bearer token no backend.
-- `personId`, `accountId` e `tenantId` devem pertencer à mesma associação.
+- Usuários operacionais são autorizados por `scope`, `personId`, `tenantId` e
+  `accountId`, todos derivados da cadeia persistida.
 - Somente contas ativas podem operar.
-- Usuários vinculados a tenants inativas podem concluir a autenticação para
-  receber uma mensagem de inelegibilidade, mas não podem operar recursos
-  protegidos.
-- A autenticação informa explicitamente `tenantActive`; o catálogo de tenants
-  informa explicitamente `active`.
+- Usuários vinculados a accounts inativas não são autorizados a operar
+  recursos protegidos; login e refresh devem respeitar essa regra.
+- O perfil informa `accountStatus`, derivado da account. Nenhuma decisão de
+  autorização consulta `tenant.status` ou `tenant.active`.
 - Dados de um tenant não podem ser consultados por outro tenant.
-- O papel de plataforma `ADMIN` recebe somente a permissão especial `ALL`,
-  que autoriza listar e criar tenants globalmente, sem escopo de tenant.
-- Papéis não administrativos mantêm permissões granulares e não podem listar
-  ou criar tenants globalmente.
+- O administrador global é uma identidade de plataforma e não possui
+  `tenantId`; sua representação persistida é exclusiva da tabela
+  `global_admins`.
+- Usuários de `users` sempre possuem `person_id`; a pessoa possui o
+  `tenant_id` e não pode usar o papel reservado de administrador global.
+- A autorização do administrador global exige `scope=ADMIN`; a autorização
+  operacional exige `accountId` e `personId` coerentes com o usuário persistido
+  e `accounts.status = ACTIVE`.
+- Todo tenant possui exatamente uma account; somente a account possui status de
+  negócio.
+- Todo usuário operacional possui uma pessoa obrigatória do mesmo tenant.
+- O JWT do administrador global contém `scope=ADMIN` e não contém `tenantId`.
+- O JWT de usuário operacional contém `scope`, `accountId`, `personId` e
+  `tenantId`, sem emitir `tenantActive`.
+- Papéis tenant-scoped mantêm permissões granulares e não podem listar ou criar
+  tenants globalmente.
+- As chaves de permissões ficam centralizadas em `core/constants/Constants.kt`
+  com o padrão `KEY_*`, como `KEY_VISITOR_READ = "visitor:read"`, e devem ser
+  usadas por imports diretos do membro, sem referências qualificadas
+  `Constants.KEY_*` no corpo das classes.
+- A derivação por papel aceita o conjunto de permissões habilitadas pelos
+  toggles de feature; uma permissão desabilitada não é concedida. As chaves de
+  encomendas são `KEY_PACKAGE_READ` e `KEY_PACKAGE_WRITE`.
 - Convite `preauthorized` pode ser validado uma vez.
 - Convite `arrival` aguarda autorização do morador.
 - Convite expirado, revogado, negado ou validado não pode ser reutilizado.
@@ -59,19 +79,28 @@ moradores, convites de visitantes, validação de QR Code e encomendas.
   for informado.
 - O painel do porteiro deve retornar somente visitas ativas e encomendas do
   tenant do usuário autenticado.
+- O administrador global pode consultar o painel de visitas de um tenant
+  informado pelo header `tenantId`; usuários tenant-scoped continuam limitados
+  ao `tenantId` presente no JWT.
 
 ## Critérios de aceite
 
 - [ ] O projeto inicia com PostgreSQL local.
-- [ ] `POST /v1/tenants` cria um tenant e seu schema.
-- [x] `GET /v1/tenants` lista todos os tenants para `ADMIN` com `ALL` e
-  rejeita os demais papéis.
-- [x] `POST /v1/tenants` cria tenants para `ADMIN` com `ALL` e rejeita os
-  demais papéis.
-- [ ] Login retorna token e contexto de identidade.
-- [x] O perfil de usuário retorna `role` e permissões derivadas; `ADMIN`
-  retorna somente `ALL`, enquanto os demais papéis mantêm permissões granulares.
-- [ ] Token inválido ou conta inativa não acessa recursos protegidos.
+- [x] `POST /v1/tenants` cria um tenant no catálogo compartilhado.
+- [x] `GET /v1/tenants` lista todos os tenants para o administrador global com
+  `ALL` e rejeita identidades tenant-scoped.
+- [x] `POST /v1/tenants` cria tenants para o administrador global com `ALL` e
+  rejeita identidades tenant-scoped.
+- [x] `GET /v1/visitor-invitations` aceita `tenantId` no header para
+  administradores globais e preserva o isolamento dos usuários tenant-scoped.
+- [x] Login retorna token e contexto de identidade.
+- [x] O perfil de administrador global retorna `ALL`, enquanto usuários
+  tenant-scoped mantêm permissões granulares.
+- [ ] A derivação de permissões filtra as permissões do papel pelo conjunto de
+  features habilitadas, mantendo `ALL` para o administrador global.
+- [x] Login e bootstrap de administrador global usando `global_admins`.
+- [x] Token inválido, account incoerente ou account inativa não acessa recursos
+  protegidos.
 - [ ] Repositories filtram dados por tenant.
 - [ ] Convites possuem transições de estado válidas.
 - [ ] Moradores e encomendas podem ser persistidos.
@@ -81,7 +110,7 @@ moradores, convites de visitantes, validação de QR Code e encomendas.
 
 - Stack: Kotlin, Spring Boot, Spring Security, Spring Data JPA e PostgreSQL.
 - Arquitetura: domínio, ports, use cases e adapters.
-- Persistência: entities JPA isoladas por adapters.
+- Persistência: entities JPA isoladas por adapters, em tabelas compartilhadas.
 - Configuração local: `application-local.yml`.
 
 ## Fontes

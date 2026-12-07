@@ -9,7 +9,7 @@
 ## Iniciar banco e aplicação com Docker Compose
 
 ```bash
-cd /Users/franklinfarias/Documents/arquitetura-de-software/codomus
+cd /Users/franklinfarias/Documents/arquitetura-de-software/condommus-app-core
 docker compose up --build
 ```
 
@@ -18,26 +18,25 @@ O backend ficará disponível em `http://localhost:8080` e o PostgreSQL em
 O health check fica disponível em `http://localhost:8080/actuator/health`.
 
 Convites autenticados são vinculados ao `personId` presente no token JWT e
-listados, revogados e autorizados somente dentro do par `tenantId`/`personId`.
+listados, revogados e autorizados somente dentro do par `accountId`/`personId`.
 
-Para validar a autorização de plataforma, autentique um usuário `ADMIN` e
-confirme que seu perfil retorna `permissions: ["ALL"]`. Esse usuário pode
-executar `GET /v1/tenants` e `POST /v1/tenants` para qualquer tenant. Um
-usuário não administrativo deve receber `403` nessas duas rotas e continuar
-recebendo apenas suas permissões granulares.
+O administrador global é persistido em `global_admins`; o bootstrap, o login e
+a emissão de JWT dessa identidade não usam `users`. Não crie um administrador
+global em `users`: todo registro de `users` deve continuar associado a uma
+`person_id`, cuja `tenant_id` deriva o contexto operacional.
 A migration `V2__scope_visitor_invitations_to_person.sql` remove convites
 anteriores antes de adicionar essa regra de ownership.
 
 Quando a criação é feita sem o header `Origin`, a URL pública usa
 `APP_PUBLIC_ORIGIN`. Em produção, esse valor deve ser
-`https://www.condommus.com.br`.
+`https://condommus.com.br`.
 
 Datas de convites são criadas e validadas no fuso `America/Sao_Paulo`.
 
 Para iniciar somente o banco e executar a aplicação pelo Gradle:
 
 ```bash
-cd /Users/franklinfarias/Documents/arquitetura-de-software/codomus
+cd /Users/franklinfarias/Documents/arquitetura-de-software/condommus-app-core
 ./devtools/start-local.sh
 ```
 
@@ -72,6 +71,29 @@ curl --request POST \
 ```bash
 ./gradlew clean build
 ```
+
+## Publicar na AWS
+
+O script abaixo gera a imagem do backend, publica as tags `latest` e
+versionada no ECR e atualiza o serviço `backend` do Docker Compose na EC2 via
+SSM:
+
+```bash
+./devtools/deploy-ec2.sh
+```
+
+Variáveis opcionais:
+
+```bash
+AWS_PROFILE=condomus-dev \
+AWS_REGION=us-east-1 \
+ECR_REPOSITORY=condomus-backend-dev \
+EC2_INSTANCE_ID=i-0c37818ddc3f00eb5 \
+REMOTE_COMPOSE_DIR=/opt/condomus \
+COMPOSE_SERVICE=backend \
+./devtools/deploy-ec2.sh
+```
+
 ## Alternar mocks e backend
 
 O mock server permanece disponível para desenvolvimento isolado do frontend.

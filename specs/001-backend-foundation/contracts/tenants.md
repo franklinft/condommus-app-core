@@ -22,12 +22,17 @@ Response `201 Created`:
   "name": "Residencial Milano 1",
   "cnpj": "12345678000190",
   "host": "milano1.condommus.com.br",
-  "active": true
+  "status": "ACTIVE"
 }
 ```
 
-A rota exige autenticação e a permissão global `ALL`, derivada do papel
-`ADMIN`. A criação não fica limitada ao tenant associado ao token.
+A rota exige autenticação de um administrador global com a permissão `ALL`.
+A criação não fica limitada a um tenant associado ao token.
+
+Erros de validação do CNPJ ou host retornam `400 Bad Request`; colisões de CNPJ
+ou host retornam `409 Conflict`; e usuários sem a permissão global retornam
+`403 Forbidden`. O endpoint de erro da aplicação deve preservar esses status,
+sem convertê-los em `403` durante o despacho interno de erro.
 
 ## Listar tenants
 
@@ -39,9 +44,9 @@ Header:
 Authorization: Bearer <accessToken>
 ```
 
-A consulta exige autenticação e a permissão global `ALL`, derivada do papel
-`ADMIN`, e retorna todos os tenants ativos ou inativos disponíveis no
-catálogo.
+A consulta exige autenticação de um administrador global com a permissão `ALL`
+e retorna todos os tenants disponíveis no catálogo, com o status da account
+associada.
 
 Response:
 
@@ -52,7 +57,7 @@ Response:
     "name": "Residencial Milano 1",
     "cnpj": "12345678000190",
     "host": "milano1.condommus.com.br",
-    "active": true
+    "status": "ACTIVE"
   }
 ]
 ```
@@ -76,9 +81,10 @@ Request:
 
 ```json
 {
-  "active": false
+  "status": "INACTIVE"
 }
 ```
 
-A operação exige permissão global `ALL` e retorna o tenant atualizado. Tenant
-inexistente retorna `404`; usuários sem permissão global retornam `403`.
+A operação altera `accounts.status`, exige permissão global `ALL` e retorna o
+tenant atualizado. Tenant inexistente retorna `404`; usuários sem permissão
+global retornam `403`.

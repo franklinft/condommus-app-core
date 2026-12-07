@@ -15,12 +15,11 @@ O domínio não deve depender de Spring, JPA, HTTP ou PostgreSQL.
 ## Organização
 
 ```text
-src/main/kotlin/br/com/condomus/
-├── core/domain/entities
-├── core/domain/ports/input
-├── core/domain/ports/output
-├── core/adapters/inbound
-├── core/adapters/outbound
+app/src/main/kotlin/br/com/condommus/app/core/
+├── adapters
+├── configs
+├── domain
+├── exceptions
 └── usecases
 ```
 
@@ -31,9 +30,19 @@ src/main/kotlin/br/com/condomus/
 3. Implementar entities e repositories JPA.
 4. Implementar use cases sem expor entities.
 5. Implementar controllers e DTOs.
-6. Aplicar autenticação e filtro de tenant.
-7. Criar migrations e seeds.
+6. Aplicar autenticação com contexto técnico de tenant e escopo funcional por
+   `accountId`.
+7. Criar migrations e seeds para o schema compartilhado.
 8. Validar com PostgreSQL local e testes de integração.
+
+### Raiz de negócio account
+
+`accounts` é a raiz de negócio do condomínio. `tenants` permanece como
+contexto técnico e possui exatamente uma `account_id` obrigatória, única e
+referenciada por chave estrangeira. O status de negócio é lido e alterado
+somente em `accounts.status`; os campos `tenants.status` e `tenants.active`
+foram removidos. A migration de transição valida associações legadas antes de
+alterar constraints e falha sem apagar ou escolher dados silenciosamente.
 
 ## CQRS incremental
 
@@ -71,22 +80,37 @@ seguem suas próprias rotas.
 A consulta pública por token usa uma projeção de leitura com apenas `name`,
 `visitorType`, `expiresAt` e `status`, evitando hidratar a entidade completa.
 
+As validações agora registram uma `VisitorVisit` em transação PostgreSQL. O
+registro usa `validationId` único e bloqueio pessimista do convite durante a
+validação, evitando duplicidade em leituras concorrentes. O painel da portaria
+consulta as visitas pelo tenant autenticado e o atendimento manual grava o
+porteiro e o horário, sem depender de SQS nesta etapa.
+
 Cada handler deve receber o contexto autenticado quando necessário e aplicar
-o escopo por `tenantId` e `personId` no port/query, sem confiar em IDs enviados
+o escopo por `accountId` e `personId` no port/query, sem confiar em IDs enviados
 pelo cliente.
 
-Para consultas de porteiro, o escopo é `tenantId` e o papel deve ser
+Para consultas de porteiro, o escopo é `accountId` e o papel deve ser
 `CONCIERGE` ou `ADMIN`. A autorização ocorre no query use case, antes da
 consulta aos output ports, mesmo que a interface esconda recursos de outros
 perfis.
 
-O papel de plataforma `ADMIN` é representado pela permissão especial `ALL`,
-derivada no backend. Os endpoints de listagem e criação de tenants validam
-essa permissão global antes de consultar ou alterar o catálogo; papéis
-não administrativos continuam usando permissões granulares e escopo de
-tenant.
+O administrador global é representado pela tabela `global_admins` e pela
+permissão especial `ALL`, derivada no backend. Os endpoints de listagem e
+criação de tenants validarão essa permissão global antes de consultar ou
+alterar o catálogo; identidades tenant-scoped continuam usando permissões
+granulares e escopo de tenant. A emissão dos claims e o bootstrap ficam para a
+etapa seguinte.
 
 Na primeira fase, o PostgreSQL continuará sendo usado para leitura e escrita.
+O database e o schema são compartilhados entre accounts. O isolamento é feito
+por `account_id` nos models, repositories e constraints; não são criados schemas
+dinâmicos durante o cadastro de tenant.
+
+Como a aplicação ainda está em desenvolvimento, a transição não recupera dados
+do modelo anterior. O ambiente local deve ser recriado com o schema vazio antes
+da primeira execução das migrations; um banco legado sem reset explícito deve
+falhar para evitar associação incorreta de dados.
 Não serão introduzidos event sourcing, Kafka, filas, bancos separados ou
 consistência eventual. A separação ocorrerá gradualmente, preservando os
 controllers como adapters HTTP e o domínio sem dependências de Spring, JPA
@@ -110,6 +134,15 @@ ou HTTP.
 - Tokens de convite serão armazenados como hash.
 - O token JWT carregará apenas claims necessários e verificáveis.
 - O backend é a única fonte de verdade para autenticação e autorização.
+- Entidades funcionais pertencentes a uma account devem carregar `account_id`; o caso de uso
+  não cria schemas nem tabelas.
+- Administradores globais devem ser persistidos em `global_admins`, nunca em
+  `users`; a próxima etapa deverá consultar o port
+  `GlobalAdminRepository` para autenticação e bootstrap.
+- A estrutura e as constraints do banco são responsabilidade de migrations
+  versionadas, não do fluxo de criação de tenant.
+- RLS poderá ser adicionada como defesa em profundidade após a migração dos
+  repositories; ela não substitui a autorização no caso de uso.
 - `ddl-auto: update` é aceitável somente no desenvolvimento; produção deve
   utilizar migrations versionadas.
 - CQRS será incremental e aplicado no nível da aplicação.

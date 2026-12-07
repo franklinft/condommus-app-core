@@ -1,0 +1,25 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+  flyway:
+    enabled: true
+  datasource:
+    url: jdbc:postgresql://localhost:5432/condomus
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+app:
+  public-origin: ${APP_PUBLIC_ORIGIN:https://condommus.com.br}
+bootstrap:
+  admin:
+    email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}

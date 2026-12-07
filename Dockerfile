@@ -4,10 +4,10 @@ WORKDIR /workspace
 
 COPY gradlew gradle.properties settings.gradle.kts build.gradle.kts ./
 COPY gradle ./gradle
+COPY app ./app
 RUN chmod +x gradlew
-
-COPY src ./src
-RUN ./gradlew bootJar --no-daemon
+RUN ./gradlew :app:bootJar --no-daemon
+RUN cp /workspace/app/build/libs/*-SNAPSHOT.jar /workspace/app/app.jar
 
 FROM eclipse-temurin:23-jre
 
@@ -16,7 +16,7 @@ WORKDIR /app
 ENV JAVA_OPTS=""
 ENV SERVER_PORT=8080
 
-COPY --from=build /workspace/build/libs/*.jar /app/app.jar
+COPY --from=build /workspace/app/app.jar /app/app.jar
 
 RUN mkdir -p /app/logs && chown 10001:10001 /app/logs
 

@@ -35,4 +35,4 @@ for attempt in $(seq 1 30); do
     sleep 1
 done
 
-exec ./gradlew bootRun --args="--spring.profiles.active=local"
+exec ./gradlew :app:bootRun --args="--spring.profiles.active=local"

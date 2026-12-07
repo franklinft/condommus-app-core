@@ -1,0 +1,29 @@
+spring:
+  flyway:
+    enabled: true
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/condomus
+    username: postgres
+    password: postgres
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+
+logging:
+  level:
+    org.hibernate.SQL: INFO
+    org.hibernate.orm.jdbc.bind: INFO
+    org.springframework.security: DEBUG
+
+app:
+  public-origin: ${APP_PUBLIC_ORIGIN:http://localhost:3000}
+
+jwt:
+  secret: minha-chave-super-secreta-com-pelo-menos-32-caracteres
+bootstrap:
+  admin:
+    email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}

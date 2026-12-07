@@ -1,7 +1,7 @@
 # Playbook de arquitetura e desenvolvimento
 
 Este documento é a referência operacional para evoluir o backend do
-Condomus. Decisões novas devem preservar estas regras ou atualizar este
+Condommus App Core. Decisões novas devem preservar estas regras ou atualizar este
 playbook antes da implementação.
 
 ## Arquitetura em camadas
@@ -102,11 +102,48 @@ contexto autenticado e serializa o resultado.
 - Toda operação protegida deve validar bearer token e conta ativa.
 - `tenantId`, `personId` e `accountId` devem ser derivados do usuário
   autenticado ou validados no caso de uso; nunca confiar em IDs do cliente.
-- Toda query e todo command devem aplicar isolamento por `tenantId`.
+- Toda query e todo command devem aplicar isolamento pelo `tenantId` derivado
+  de `users.person_id -> persons.tenant_id`.
 - A autorização por papel deve ser validada no caso de uso, não somente na UI.
 - O dashboard usa os papéis `CONCIERGE` ou `ADMIN`.
 - A consulta do porteiro pode visualizar dados do tenant, mas não dados de
   outros tenants.
+
+## Convenção obrigatória de imports
+
+Esta convenção se aplica a todo o código Kotlin do projeto, incluindo domínio,
+casos de uso, adapters, controllers, testes e scripts Kotlin.
+
+- Constantes transversais ficam em `core/constants/Constants.kt`.
+- Constantes de papel seguem o padrão `ROLE_*`.
+- Chaves de autorização seguem o padrão `KEY_*`, agrupadas por domínio e com
+  o valor externo estável, por exemplo:
+
+```kotlin
+const val KEY_VISITOR_READ = "visitor:read"
+const val KEY_PACKAGE_WRITE = "package:write"
+```
+
+- Ao usar uma constante, importar o membro diretamente:
+
+```kotlin
+import br.com.condommus.app.core.configs.Constants.KEY_PACKAGE_WRITE
+```
+
+- Não usar referências qualificadas como `Constants.KEY_PACKAGE_WRITE` no corpo
+  das classes.
+- Quando a chave for usada fora de `Constants.kt`, importar o membro diretamente
+  mesmo que a classe `UserPermissions` também exponha um alias de compatibilidade.
+- Models também devem ser importados diretamente, por exemplo:
+
+```kotlin
+import br.com.condommus.app.core.domain.entities.account.UserModel
+```
+
+- Não usar nomes de models totalmente qualificados no corpo das classes.
+- Imports de classes, models e constantes devem ficar no bloco de imports do
+  arquivo; não repetir o pacote completo em parâmetros, propriedades, retornos
+  ou expressões.
 
 ## Controllers e contratos HTTP
 
@@ -124,12 +161,10 @@ Controllers:
 - O backend deve retornar estados de negócio em campos explícitos dos DTOs ou
   códigos de erro estáveis, nunca exigir que o frontend deduza a regra a
   partir de um status HTTP genérico.
-- Para tenant inativa, a autenticação deve retornar `tenantActive: false`.
-  O frontend decide apenas a apresentação da tela de inelegibilidade com base
-  nesse campo.
+- A autorização deve consultar `accounts.status`; não existe estado de
+  autorização independente em `tenants`.
 - `401` representa falha de autenticação ou sessão; `403` representa falta de
-  autorização. Nenhum deles deve ser usado pelo frontend como sinônimo de
-  tenant inativa.
+  autorização. A account inativa não autoriza recursos protegidos.
 - Toda mudança de contrato deve atualizar `specs/**/contracts` e manter os
   testes de integração alinhados.
 
@@ -176,7 +211,7 @@ Antes de abrir uma alteração:
 - [ ] DTOs HTTP não vazam entities JPA.
 - [ ] Queries compostas possuem handler próprio.
 - [ ] O contrato HTTP foi atualizado em `specs/**/contracts`.
-- [ ] `./gradlew compileKotlin` passa.
+- [ ] `./gradlew :app:compileKotlin` passa.
 - [ ] `./gradlew test` passa.
 
 ## Anti-padrões

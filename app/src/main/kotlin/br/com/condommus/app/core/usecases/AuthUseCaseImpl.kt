@@ -16,9 +16,12 @@ import br.com.condommus.app.core.domain.ports.output.auth.JwtTokenUseCase
 import br.com.condommus.app.core.domain.ports.output.globaladmin.GlobalAdminRepository
 import br.com.condommus.app.core.domain.entities.account.UserModel
 import br.com.condommus.app.core.domain.entities.account.AccountStatus
+import br.com.condommus.app.core.adapters.inbound.rest.exception.InactiveTenantException
+import org.springframework.http.HttpStatus
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.server.ResponseStatusException
 import java.time.LocalDateTime
 
 @Service
@@ -32,7 +35,10 @@ class AuthUseCaseImpl(
     private val tenantRepository: TenantRepository
 ) : AuthUseCase {
 
-    override fun login(loginRequestCommand: AuthRequestCommand): AuthReply {
+    override fun login(
+        loginRequestCommand: AuthRequestCommand,
+        requestedTenantId: String?
+    ): AuthReply {
         val email = loginRequestCommand.email.trim().lowercase()
         val globalAdmin = globalAdminRepository.findByEmail(email)
         if (globalAdmin != null) {
@@ -51,13 +57,27 @@ class AuthUseCaseImpl(
         if (!user.active || !passwordEncoder.matches(loginRequestCommand.password, user.password)) {
             throw invalidCredentials()
         }
+        if (requestedTenantId != user.tenantId) {
+            throw invalidCredentials()
+        }
+
+        if (
+            user.tenantId
+                ?.let(tenantRepository::findById)
+                ?.accountStatus != AccountStatus.ACTIVE
+        ) {
+            throw InactiveTenantException()
+        }
 
         resolveActiveOperationalAccount(user) ?: throw invalidCredentials()
         return issueTokens(user)
     }
 
     @Transactional
-    override fun refresh(requestRefreshCommand: RefreshTokenCommand): AuthReply {
+    override fun refresh(
+        requestRefreshCommand: RefreshTokenCommand,
+        requestedTenantId: String?
+    ): AuthReply {
         val refreshToken = requestRefreshCommand.refreshToken
         if (!jwtTokenUseCase.validate(refreshToken) || !jwtTokenUseCase.isRefreshToken(refreshToken)) {
             throw invalidRefreshToken()
@@ -91,7 +111,12 @@ class AuthUseCaseImpl(
             }
             AuthIdentityType.TENANT_USER.name -> {
                 val user = userRepository.findByEmail(email)
-                if (user == null || !user.active || resolveActiveOperationalAccount(user) == null) {
+                if (
+                    user == null ||
+                    !user.active ||
+                    user.tenantId != requestedTenantId ||
+                    resolveActiveOperationalAccount(user) == null
+                ) {
                     throw invalidRefreshToken()
                 }
                 issueTokens(user)
@@ -106,7 +131,11 @@ class AuthUseCaseImpl(
         val accessToken = jwtTokenUseCase.generate(user)
         val refreshToken = jwtTokenUseCase.generateRefreshToken(user)
         persistRefreshToken(refreshToken, user.email, AuthIdentityType.TENANT_USER)
-        return AuthReply(accessToken = accessToken, expiresIn = 120L, refreshToken = refreshToken)
+        return AuthReply(
+            accessToken = accessToken,
+            expiresIn = ACCESS_TOKEN_TTL_SECONDS,
+            refreshToken = refreshToken
+        )
     }
 
     private fun resolveActiveOperationalAccount(user: UserModel) =
@@ -120,7 +149,11 @@ class AuthUseCaseImpl(
         val accessToken = jwtTokenUseCase.generate(admin)
         val refreshToken = jwtTokenUseCase.generateRefreshToken(admin)
         persistRefreshToken(refreshToken, admin.email, AuthIdentityType.GLOBAL_ADMIN)
-        return AuthReply(accessToken = accessToken, expiresIn = 120L, refreshToken = refreshToken)
+        return AuthReply(
+            accessToken = accessToken,
+            expiresIn = ACCESS_TOKEN_TTL_SECONDS,
+            refreshToken = refreshToken
+        )
     }
 
     private fun persistRefreshToken(
@@ -139,7 +172,17 @@ class AuthUseCaseImpl(
         )
     }
 
-    private fun invalidCredentials() = RuntimeException("Usuário ou senha inválidos")
+    private fun invalidCredentials() = ResponseStatusException(
+        HttpStatus.UNAUTHORIZED,
+        "Usuário ou senha inválidos"
+    )
 
-    private fun invalidRefreshToken() = RuntimeException("Refresh token inválido")
+    private fun invalidRefreshToken() = ResponseStatusException(
+        HttpStatus.UNAUTHORIZED,
+        "Refresh token inválido"
+    )
+
+    private companion object {
+        const val ACCESS_TOKEN_TTL_SECONDS = 15L * 60L
+    }
 }

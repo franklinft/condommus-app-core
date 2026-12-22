@@ -11,7 +11,6 @@ data class UserRequestCommand(
     val email: String,
     @field:NotBlank
     val password: String,
-    @field:NotBlank
     val apartment: String = "",
     val block: String? = null,
     val address: String = "",

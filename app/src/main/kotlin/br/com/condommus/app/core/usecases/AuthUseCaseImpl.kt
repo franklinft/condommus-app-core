@@ -22,6 +22,8 @@ import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import java.time.LocalDateTime
 
 @Service
@@ -34,6 +36,7 @@ class AuthUseCaseImpl(
     private val accountRepository: AccountRepository,
     private val tenantRepository: TenantRepository
 ) : AuthUseCase {
+    private val logger: Logger = LoggerFactory.getLogger(AuthUseCaseImpl::class.java)
 
     override fun login(
         loginRequestCommand: AuthRequestCommand,
@@ -41,20 +44,44 @@ class AuthUseCaseImpl(
     ): AuthReply {
         val email = loginRequestCommand.email.trim().lowercase()
         val globalAdmin = globalAdminRepository.findByEmail(email)
+        logger.info(
+            "Auth lookup email={}, requestedTenantIdPresent={}, globalAdminFound={}",
+            email,
+            requestedTenantId != null,
+            globalAdmin != null
+        )
         if (globalAdmin != null) {
-            if (!globalAdmin.active || !passwordEncoder.matches(
-                    loginRequestCommand.password,
-                    globalAdmin.password
-                )
-            ) {
+            val passwordMatches = passwordEncoder.matches(
+                loginRequestCommand.password,
+                globalAdmin.password
+            )
+            logger.info(
+                "Global admin authentication email={}, active={}, passwordMatches={}",
+                email,
+                globalAdmin.active,
+                passwordMatches
+            )
+            if (!globalAdmin.active || !passwordMatches) {
                 throw invalidCredentials()
             }
+            logger.info("Global admin authentication succeeded email={}", email)
             return issueTokens(globalAdmin)
         }
 
         val user = userRepository.findByEmail(email)
-            ?: throw invalidCredentials()
-        if (!user.active || !passwordEncoder.matches(loginRequestCommand.password, user.password)) {
+        if (user == null) {
+            logger.info("Tenant user authentication failed: user not found email={}", email)
+            throw invalidCredentials()
+        }
+        val passwordMatches = passwordEncoder.matches(loginRequestCommand.password, user.password)
+        logger.info(
+            "Tenant user authentication email={}, active={}, passwordMatches={}, requestedTenantIdMatches={}",
+            email,
+            user.active,
+            passwordMatches,
+            requestedTenantId == user.tenantId
+        )
+        if (!user.active || !passwordMatches) {
             throw invalidCredentials()
         }
         if (requestedTenantId != user.tenantId) {

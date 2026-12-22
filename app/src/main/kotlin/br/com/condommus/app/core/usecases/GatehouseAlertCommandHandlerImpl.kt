@@ -16,7 +16,8 @@ import java.time.ZoneId
 @Service
 class GatehouseAlertCommandHandlerImpl(
     private val visitRepository: VisitorVisitRepository,
-    private val invitationRepository: VisitorInvitationRepository
+    private val invitationRepository: VisitorInvitationRepository,
+    private val alertStream: GatehouseAlertStream
 ) : GatehouseAlertCommandHandler {
     private val businessZone = ZoneId.of("America/Sao_Paulo")
 
@@ -60,7 +61,7 @@ class GatehouseAlertCommandHandlerImpl(
             )
         )
 
-        return GatehouseAlert(
+        val alert = GatehouseAlert(
             id = requireNotNull(attendedVisit.id),
             invitationId = attendedVisit.invitationId,
             visitorName = attendedVisit.visitorName,
@@ -73,5 +74,7 @@ class GatehouseAlertCommandHandlerImpl(
             status = attendedVisit.status,
             attendedAt = attendedVisit.attendedAt
         )
+        alertStream.publish(tenantId)
+        return alert
     }
 }

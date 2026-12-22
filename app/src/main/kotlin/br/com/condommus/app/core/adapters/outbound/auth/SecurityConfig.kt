@@ -65,6 +65,7 @@ class SecurityConfig(
                 "https://*.nip.io:*",
                 "https://condommus.com.br",
                 "https://www.condommus.com.br",
+                "https://*.condommus.com.br",
                 "https://d3um5ox5d9vgy1.cloudfront.net"
             )
             allowedMethods = listOf(

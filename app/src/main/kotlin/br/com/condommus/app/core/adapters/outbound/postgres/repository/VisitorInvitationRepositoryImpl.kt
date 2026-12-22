@@ -84,6 +84,14 @@ class VisitorInvitationRepositoryImpl(
             VisitorInvitationStatus.AWAITING_CONFIRMATION
         ).map { it.toModel() }
 
+    override fun findPendingByTenantId(
+        tenantId: String
+    ): List<VisitorInvitationModel> =
+        repository.findAllByTenantIdAndStatusOrderByCreatedAtDesc(
+            tenantId,
+            VisitorInvitationStatus.PENDING
+        ).map { it.toModel() }
+
     private fun VisitorInvitationEntity.toModel() =
         VisitorInvitationModel(
             id = id,

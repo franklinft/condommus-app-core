@@ -12,5 +12,9 @@ interface TenantRepository {
         id: String
     ): TenantModel?
 
+    fun findByHost(
+        host: String
+    ): TenantModel?
+
     fun findAll(): List<TenantModel>
 }

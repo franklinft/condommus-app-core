@@ -23,6 +23,7 @@ Rotas de negócio devem utilizar o prefixo `/v1`.
 | `POST` | `/v1/tenants` | Bootstrap local; admin em produção |
 | `GET` | `/v1/tenants` | Bearer token |
 | `GET` | `/v1/residents` | Bearer token |
+| `POST` | `/v1/residents` | Bearer token |
 | `GET` | `/v1/packages` | Bearer token |
 | `POST` | `/v1/packages` | Bearer token |
 | `POST` | `/v1/visitor-invitations` | Bearer token |

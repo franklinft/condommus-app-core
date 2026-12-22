@@ -10,5 +10,8 @@ data class UserModel(
     val name: String? = null,
     val role: String = "RESIDENT",
     val accountStatus: AccountStatus = AccountStatus.ACTIVE,
-    val active: Boolean = true
+    val active: Boolean = true,
+    val apartment: String? = null,
+    val block: String? = null,
+    val address: String? = null
 )

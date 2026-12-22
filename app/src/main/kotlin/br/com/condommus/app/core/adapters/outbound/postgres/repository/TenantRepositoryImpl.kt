@@ -35,6 +35,9 @@ class TenantRepositoryImpl(
     override fun findById(id: String): TenantModel? =
         repository.findById(id).orElse(null)?.toModel()
 
+    override fun findByHost(host: String): TenantModel? =
+        repository.findByHost(host)?.toModel()
+
     override fun findAll(): List<TenantModel> =
         repository.findAll().map { it.toModel() }
 

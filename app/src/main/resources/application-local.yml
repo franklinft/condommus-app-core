@@ -19,7 +19,12 @@ logging:
     org.springframework.security: DEBUG
 
 app:
-  public-origin: ${APP_PUBLIC_ORIGIN:http://localhost:3000}
+  public-origin: ${APP_PUBLIC_ORIGIN:https://porto-milazzo.condommus.com.br}
+  sqs:
+    invitation-created:
+      enabled: ${INVITATION_CREATED_SQS_ENABLED:false}
+      queue-url: ${INVITATION_CREATED_QUEUE_URL:${INVITATION_CREATED_SQS_QUEUE_URL:}}
+      region: ${AWS_REGION:us-east-1}
 
 jwt:
   secret: minha-chave-super-secreta-com-pelo-menos-32-caracteres

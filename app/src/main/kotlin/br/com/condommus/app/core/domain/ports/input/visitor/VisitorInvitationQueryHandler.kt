@@ -15,5 +15,7 @@ interface VisitorInvitationQueryHandler {
         personId: String
     ): List<VisitorInvitationModel>
 
+    fun findPendingByTenantId(tenantId: String): List<VisitorInvitationModel>
+
     fun findPublic(token: String): PublicVisitorInvitationView?
 }

@@ -48,6 +48,7 @@ aws ecr get-login-password \
 echo "Gerando imagem ${IMAGE_URI}:${IMAGE_TAG}..."
 cd "$PROJECT_ROOT"
 docker build \
+    --platform linux/amd64 \
     --tag "${IMAGE_URI}:${IMAGE_TAG}" \
     --tag "${IMAGE_URI}:latest" \
     .
@@ -60,20 +61,25 @@ REMOTE_SCRIPT=$(cat <<EOF
 set -euo pipefail
 cd "$REMOTE_COMPOSE_DIR"
 aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$IMAGE_URI"
-docker compose pull "$COMPOSE_SERVICE"
-docker compose up -d "$COMPOSE_SERVICE"
-docker compose ps "$COMPOSE_SERVICE"
+sed -i -E "s#^([[:space:]]*image: ).*#\1${IMAGE_URI}:latest#" docker-compose.yml
+docker-compose pull "$COMPOSE_SERVICE"
+docker-compose up -d "$COMPOSE_SERVICE"
+docker-compose ps "$COMPOSE_SERVICE"
 EOF
 )
 
 echo "Atualizando ${COMPOSE_SERVICE} na EC2 ${EC2_INSTANCE_ID}..."
+PARAMETERS_JSON="$(
+    printf '%s\n' "$REMOTE_SCRIPT" |
+        python3 -c 'import json, sys; print(json.dumps({"commands": sys.stdin.read().splitlines()}))'
+)"
 COMMAND_ID="$(
     aws ssm send-command \
         --profile "$AWS_PROFILE" \
         --region "$AWS_REGION" \
         --instance-ids "$EC2_INSTANCE_ID" \
         --document-name "AWS-RunShellScript" \
-        --parameters "commands=${REMOTE_SCRIPT}" \
+        --parameters "$PARAMETERS_JSON" \
         --query 'Command.CommandId' \
         --output text
 )"

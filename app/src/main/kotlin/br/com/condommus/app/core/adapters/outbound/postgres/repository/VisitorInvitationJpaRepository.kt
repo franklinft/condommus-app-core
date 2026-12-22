@@ -45,6 +45,10 @@ interface VisitorInvitationJpaRepository :
         personId: String,
         status: VisitorInvitationStatus
     ): List<VisitorInvitationEntity>
+    fun findAllByTenantIdAndStatusOrderByCreatedAtDesc(
+        tenantId: String,
+        status: VisitorInvitationStatus
+    ): List<VisitorInvitationEntity>
 }
 
 interface PublicInvitationProjection {

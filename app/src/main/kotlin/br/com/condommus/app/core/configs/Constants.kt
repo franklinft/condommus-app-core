@@ -4,8 +4,15 @@ object Constants {
 
     // Key Roles
     const val ROLE_ADMIN = "ADMIN"
+    const val ROLE_SYNDIC = "SINDICO"
+    const val ROLE_GATEHOUSE = "PORTEIRO"
+    const val ROLE_CARETAKER = "ZELADOR"
     const val ROLE_CONCIERGE = "CONCIERGE"
     const val ROLE_DEFAULT = "DEFAULT"
+
+    // Key constants for tenant user management
+    const val KEY_USERS_READ = "users.read"
+    const val KEY_USERS_WRITE = "users.write"
 
     // Key constants for permissions tenants
     const val KEY_ALL = "ALL"

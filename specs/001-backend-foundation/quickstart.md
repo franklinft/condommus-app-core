@@ -94,6 +94,22 @@ COMPOSE_SERVICE=backend \
 ./devtools/deploy-ec2.sh
 ```
 
+Para publicar no ECS usando a task definition já associada ao serviço:
+
+```bash
+AWS_PROFILE=condomus-prod \
+AWS_REGION=us-east-1 \
+ECS_CLUSTER=condomus-prod \
+ECS_SERVICE=backend \
+ECS_CONTAINER_NAME=backend \
+ECR_REPOSITORY=condomus-backend-prod \
+./devtools/deploy-ecs.sh
+```
+
+O script registra uma nova revisão da task definition com a imagem publicada e
+força `INVITATION_CREATED_CONSUMER_ENABLED=false`, sem alterar as demais
+variáveis do container.
+
 ## Alternar mocks e backend
 
 O mock server permanece disponível para desenvolvimento isolado do frontend.

@@ -19,6 +19,17 @@ management:
 
 app:
   public-origin: ${APP_PUBLIC_ORIGIN:https://condommus.com.br}
+  sqs:
+    invitation-created:
+      enabled: ${INVITATION_CREATED_SQS_ENABLED:false}
+      queue-url: ${INVITATION_CREATED_QUEUE_URL:${INVITATION_CREATED_SQS_QUEUE_URL:}}
+      region: ${AWS_REGION:us-east-1}
+  invitation-created-consumer:
+    enabled: ${INVITATION_CREATED_CONSUMER_ENABLED:false}
+    queue-url: ${INVITATION_CREATED_QUEUE_URL:${INVITATION_CREATED_SQS_QUEUE_URL:}}
+    fixed-delay-ms: ${INVITATION_CREATED_POLL_DELAY_MS:1000}
+    initial-delay-ms: ${INVITATION_CREATED_INITIAL_DELAY_MS:1000}
+    wait-time-seconds: ${INVITATION_CREATED_WAIT_TIME_SECONDS:10}
 bootstrap:
   admin:
     email: ${BOOTSTRAP_ADMIN_EMAIL:}

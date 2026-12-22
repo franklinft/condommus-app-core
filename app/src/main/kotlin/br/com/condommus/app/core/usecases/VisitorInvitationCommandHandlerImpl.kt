@@ -3,6 +3,7 @@ package br.com.condommus.app.core.usecases
 import br.com.condommus.app.core.domain.entities.visitor.VisitorAuthorizationMode
 import br.com.condommus.app.core.domain.entities.visitor.VisitorInvitationModel
 import br.com.condommus.app.core.domain.entities.visitor.VisitorInvitationStatus
+import br.com.condommus.app.core.domain.events.visitor.InvitationCreatedEvent
 import br.com.condommus.app.core.domain.ports.input.visitor.CreateVisitorInvitationCommand
 import br.com.condommus.app.core.domain.ports.input.visitor.CreatedVisitorInvitation
 import br.com.condommus.app.core.domain.ports.input.visitor.VisitorInvitationCommandHandler
@@ -10,6 +11,7 @@ import br.com.condommus.app.core.domain.ports.input.visitor.VisitorValidationOut
 import br.com.condommus.app.core.domain.ports.output.resident.ResidentRepository
 import br.com.condommus.app.core.domain.ports.output.visitor.VisitorInvitationRepository
 import br.com.condommus.app.core.domain.ports.output.visitor.VisitorVisitRepository
+import br.com.condommus.app.core.domain.ports.output.visitor.InvitationEventPublisher
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -24,7 +26,9 @@ import java.util.UUID
 class VisitorInvitationCommandHandlerImpl(
     private val invitationRepository: VisitorInvitationRepository,
     private val residentRepository: ResidentRepository,
-    private val visitRepository: VisitorVisitRepository
+    private val visitRepository: VisitorVisitRepository,
+    private val alertStream: GatehouseAlertStream,
+    private val invitationEventPublisher: InvitationEventPublisher
 ) : VisitorInvitationCommandHandler {
     private val businessZone = ZoneId.of("America/Sao_Paulo")
 
@@ -62,7 +66,20 @@ class VisitorInvitationCommandHandlerImpl(
                     }
             )
         )
-
+        invitationEventPublisher.publishInvitationCreated(
+            InvitationCreatedEvent(
+                tenantId = invitation.tenantId,
+                invitationId = requireNotNull(invitation.id),
+                personId = invitation.personId,
+                visitorName = invitation.name,
+                visitorType = invitation.visitorType,
+                authorizationMode = invitation.authorizationMode,
+                apartment = invitation.apartment,
+                block = invitation.block,
+                createdAt = invitation.createdAt,
+                expiresAt = invitation.expiresAt
+            )
+        )
         return CreatedVisitorInvitation(invitation, token)
     }
 
@@ -170,12 +187,13 @@ class VisitorInvitationCommandHandlerImpl(
                 )
             )
             visitRepository.save(
-                invitation.toVisit(
+                awaiting.toVisit(
                     validationId = validationId,
                     arrivedAt = validatedAt,
                     invitationStatus = awaiting.status
                 )
             )
+            alertStream.publish(invitation.tenantId)
             return VisitorValidationOutcome(
                 valid = false,
                 message = "Aguardando confirmação do morador.",
@@ -191,12 +209,13 @@ class VisitorInvitationCommandHandlerImpl(
             )
         )
         visitRepository.save(
-            invitation.toVisit(
+            validated.toVisit(
                 validationId = validationId,
                 arrivedAt = validatedAt,
                 invitationStatus = validated.status
             )
         )
+        alertStream.publish(invitation.tenantId)
 
         return VisitorValidationOutcome(
             valid = true,

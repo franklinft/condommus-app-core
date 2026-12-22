@@ -46,10 +46,14 @@ class VisitorVisitRepositoryImpl(
 
     override fun findRecentByTenantId(
         tenantId: String,
-        limit: Int
+        limit: Int,
+        offset: Int
     ): List<VisitorVisitModel> =
-        repository.findTop50ByTenantIdOrderByArrivedAtDesc(tenantId)
-            .take(limit.coerceIn(1, 50))
+        repository.findRecentByTenantId(
+            tenantId,
+            limit.coerceIn(1, 50),
+            offset.coerceAtLeast(0)
+        )
             .map { it.toModel() }
 
     private fun VisitorVisitEntity.toModel() =

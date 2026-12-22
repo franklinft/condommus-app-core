@@ -7,4 +7,6 @@ interface UserJpaRepository : JpaRepository<UserEntity, String> {
     fun findUserByEmail(email: String): UserEntity?
     fun findByPersonId(personId: String): UserEntity?
     fun findAllByPersonIdIn(personIds: Collection<String>): List<UserEntity>
+
+    fun deleteByPersonId(personId: String): Long
 }

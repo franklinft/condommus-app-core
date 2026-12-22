@@ -110,7 +110,7 @@ class JwtTokenImpl(
 
     private companion object {
         const val REFRESH_TOKEN_TYPE = "refresh"
-        const val ACCESS_TOKEN_TTL_MILLIS = 1000L * 60 * 2
+        const val ACCESS_TOKEN_TTL_MILLIS = 1000L * 60 * 15
         const val REFRESH_TOKEN_TTL_MILLIS = 1000L * 60 * 60 * 24 * 7
     }
 }

@@ -29,6 +29,11 @@ class VisitorInvitationQueryHandlerImpl(
     ): List<VisitorInvitationModel> =
         invitationRepository.findPendingAuthorizations(tenantId, personId)
 
+    override fun findPendingByTenantId(
+        tenantId: String
+    ): List<VisitorInvitationModel> =
+        invitationRepository.findPendingByTenantId(tenantId)
+
     override fun findPublic(token: String): PublicVisitorInvitationView? =
         invitationRepository.findPublicByTokenHash(hash(token))
 

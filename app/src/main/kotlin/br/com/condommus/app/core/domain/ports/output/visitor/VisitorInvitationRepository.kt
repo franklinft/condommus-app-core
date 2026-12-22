@@ -18,4 +18,5 @@ interface VisitorInvitationRepository {
         tenantId: String,
         personId: String
     ): List<VisitorInvitationModel>
+    fun findPendingByTenantId(tenantId: String): List<VisitorInvitationModel>
 }

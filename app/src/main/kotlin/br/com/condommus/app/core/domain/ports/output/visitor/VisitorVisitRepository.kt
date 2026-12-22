@@ -7,5 +7,9 @@ interface VisitorVisitRepository {
     fun findByValidationId(validationId: String): VisitorVisitModel?
     fun findByIdAndTenantId(id: String, tenantId: String): VisitorVisitModel?
     fun findWaitingByTenantId(tenantId: String): List<VisitorVisitModel>
-    fun findRecentByTenantId(tenantId: String, limit: Int): List<VisitorVisitModel>
+    fun findRecentByTenantId(
+        tenantId: String,
+        limit: Int,
+        offset: Int
+    ): List<VisitorVisitModel>
 }

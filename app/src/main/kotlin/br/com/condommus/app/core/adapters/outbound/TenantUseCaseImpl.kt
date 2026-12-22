@@ -7,6 +7,9 @@ import br.com.condommus.app.core.domain.entities.account.AccountStatus
 import br.com.condommus.app.core.domain.ports.input.tenant.TenantRequestCommand
 import br.com.condommus.app.core.domain.ports.input.tenant.TenantStatusCommand
 import br.com.condommus.app.core.domain.ports.input.tenant.TenantUseCase
+import br.com.condommus.app.core.domain.ports.input.user.UserRequestCommand
+import br.com.condommus.app.core.domain.ports.input.user.UserUseCase
+import org.springframework.transaction.annotation.Transactional
 import br.com.condommus.app.core.domain.entities.account.UserModel
 import br.com.condommus.app.core.domain.entities.account.UserPermissions
 import br.com.condommus.app.core.domain.ports.output.tenant.TenantRepository
@@ -19,7 +22,8 @@ import java.util.Locale
 
 @Service
 class TenantUseCaseImpl(
-    private val tenantRepository: TenantRepository
+    private val tenantRepository: TenantRepository,
+    private val userUseCase: UserUseCase? = null
 ) : TenantUseCase {
 
     private fun createTenant(command: TenantRequestCommand): TenantReply {
@@ -63,18 +67,39 @@ class TenantUseCaseImpl(
         )
     }
 
+    @Transactional
     override fun create(
         command: TenantRequestCommand,
         authenticatedUser: UserModel
     ): TenantReply {
         requireGlobalTenantPermission(authenticatedUser)
-        return createTenant(command)
+        val tenant = createTenant(command)
+        val syndic = command.syndic
+
+        if (syndic != null) {
+            val userService = userUseCase
+                ?: error("Serviço de usuários não configurado")
+            userService.createWithRole(
+                UserRequestCommand(
+                    name = syndic.name,
+                    email = syndic.email,
+                    password = syndic.password
+                ),
+                tenant.id,
+                "SINDICO"
+            )
+        }
+
+        return tenant
     }
 
     override fun findAll(authenticatedUser: UserModel): List<TenantReply> {
         requireGlobalTenantPermission(authenticatedUser)
         return tenantRepository.findAll().map(::toReply)
     }
+
+    override fun findByHost(host: String): TenantModel? =
+        tenantRepository.findByHost(normalizeHost(host))
 
     override fun updateStatus(
         tenantId: String,
@@ -96,7 +121,10 @@ class TenantUseCaseImpl(
     }
 
     private fun requireGlobalTenantPermission(user: UserModel) {
-        if (!UserPermissions.forRole(user.role).contains(KEY_ALL)) {
+        if (
+            user.tenantId != null ||
+            !UserPermissions.forRole(user.role).contains(KEY_ALL)
+        ) {
             throw ResponseStatusException(
                 HttpStatus.FORBIDDEN,
                 "Usuário não possui permissão global para gerenciar tenants"

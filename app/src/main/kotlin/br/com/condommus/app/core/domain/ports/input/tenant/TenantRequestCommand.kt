@@ -8,5 +8,7 @@ data class TenantRequestCommand(
     @field:NotBlank
     val cnpj: String,
     @field:NotBlank
-    val host: String
+    val host: String,
+    @field:jakarta.validation.Valid
+    val syndic: SyndicRequestCommand? = null
 )

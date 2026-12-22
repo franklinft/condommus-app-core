@@ -14,9 +14,10 @@ class GatehouseAlertQueryHandlerImpl(
 ) : GatehouseAlertQueryHandler {
     override fun findAlerts(
         tenantId: String,
-        limit: Int
+        limit: Int,
+        offset: Int
     ): List<GatehouseAlert> =
-        visitRepository.findRecentByTenantId(tenantId, limit)
+        visitRepository.findRecentByTenantId(tenantId, limit, offset)
             .map { visit ->
                 val invitation = invitationRepository.findById(visit.invitationId)
                 GatehouseAlert(

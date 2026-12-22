@@ -12,5 +12,8 @@ data class UserRequestCommand(
     @field:NotBlank
     val password: String,
     @field:NotBlank
-    val tenantId: String
+    val apartment: String = "",
+    val block: String? = null,
+    val address: String = "",
+    val role: String = "RESIDENT"
 )
